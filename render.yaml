@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: faceless-smm
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_NAME
+        value: FACELESS TECH
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: CURRENCY
+        value: NGN
