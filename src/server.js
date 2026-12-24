@@ -24,10 +24,34 @@ CREATE INDEX IF NOT EXISTS orders_user_created_idx ON orders(user_id,created_at 
 await pool.query('ALTER TABLE wallets ALTER COLUMN balance TYPE NUMERIC(30,2)');await pool.query('ALTER TABLE wallet_transactions ALTER COLUMN amount TYPE NUMERIC(30,2)');await pool.query('ALTER TABLE wallet_transactions ALTER COLUMN balance_after TYPE NUMERIC(30,2)');
 await pool.query('ALTER TABLE fulfillment_jobs ADD COLUMN IF NOT EXISTS delivery_content TEXT');await pool.query('ALTER TABLE fulfillment_jobs ADD COLUMN IF NOT EXISTS delivery_url TEXT');
 await pool.query("INSERT INTO fulfillment_jobs(order_id,status) SELECT id,CASE WHEN status='completed' THEN 'completed' WHEN status IN ('failed','cancelled','refunded') THEN 'failed' WHEN status='processing' THEN 'in_progress' ELSE 'queued' END FROM orders ON CONFLICT(order_id) DO NOTHING");
-await seedServiceCatalogue();
+await seedServiceCatalogue();await seedSocialGrowthCatalogue();
 const email=process.env.ADMIN_EMAIL.trim().toLowerCase(),found=await pool.query('SELECT id FROM users WHERE email=$1',[email]);if(!found.rowCount){const c=await pool.connect();try{await c.query('BEGIN');const p=await c.query("INSERT INTO users(name,email,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id",[process.env.ADMIN_NAME||'FACELESS TECH',email,await bcrypt.hash(process.env.ADMIN_PASSWORD,12)]);await c.query('INSERT INTO wallets(user_id) VALUES($1)',[p.rows[0].id]);await c.query('COMMIT');console.log('Initial admin created')}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}else{await pool.query("UPDATE users SET role='admin',status='active',password_hash=$1 WHERE email=$2",[await bcrypt.hash(process.env.ADMIN_PASSWORD,12),email]);console.log('Configured admin account verified and synchronized')}}
 const catalogueGroups=["TikTok","Instagram","YouTube","Facebook","X","Telegram","Snapchat","LinkedIn","Pinterest","Reddit","WhatsApp Business","Discord","Twitch","Threads","Spotify","SoundCloud","Google Business Profile","Website SEO","Email Marketing","Content Creation","Video Editing","Graphic Design","Copywriting","Community Management","Social Media Strategy","Social Analytics","Ad Creative","Influencer Outreach","Brand Identity","E-commerce Marketing"];
 const catalogueOffers=[["Profile and account audit",5000,"account"],["Profile optimisation",7500,"account"],["Bio and description rewrite",3500,"profile"],["Content strategy plan",12000,"plan"],["30-day content calendar",15000,"calendar"],["Post caption writing",2500,"caption"],["Hashtag and keyword research",4000,"research"],["Static post design",5000,"design"],["Carousel design",9000,"design"],["Short-form video edit",12000,"video"],["Long-form video edit",25000,"video"],["Thumbnail or cover design",4500,"design"],["Content upload and scheduling",3000,"post"],["Monthly account management",45000,"month"],["Comment and inbox moderation",8000,"hour"],["Community management",10000,"hour"],["Performance analytics report",7500,"report"],["Competitor research report",9000,"report"],["Campaign setup and tracking",18000,"campaign"],["Growth consultation",20000,"session"]];
+const socialPlatforms=["TikTok","Instagram","YouTube","Facebook","X","Telegram","Snapchat","LinkedIn","Pinterest","Reddit","Discord","Twitch","Threads"];
+const socialGrowthOffers=[
+["Organic growth strategy",15000,"plan"],
+["Short-form content pack (5 videos)",35000,"pack"],
+["Short-form content pack (10 videos)",65000,"pack"],
+["UGC creator brief and coordination",25000,"campaign"],
+["Creator collaboration outreach (5 creators)",30000,"campaign"],
+["Creator collaboration outreach (10 creators)",55000,"campaign"],
+["Permission-based repost outreach (5 creators)",25000,"campaign"],
+["Community engagement and reply management",12000,"hour"],
+["Comment moderation and response management",10000,"hour"],
+["Live stream content and run-of-show plan",15000,"plan"],
+["Video hook and script pack (10 scripts)",18000,"pack"],
+["Caption and call-to-action pack (10 posts)",9000,"pack"],
+["Platform SEO and keyword optimisation",12000,"account"],
+["Weekly content publishing and scheduling",15000,"week"],
+["Monthly organic account management",60000,"month"],
+["Official ads campaign setup (ad spend excluded)",25000,"campaign"],
+["Campaign creative testing pack (3 variations)",18000,"pack"],
+["Monthly performance and audience report",12000,"report"],
+["Brand partnership pitch pack",20000,"pack"],
+["Profile conversion and branding refresh",15000,"profile"]
+];
+async function seedSocialGrowthCatalogue(){for(const platform of socialPlatforms){for(const offer of socialGrowthOffers){const name=platform+' '+offer[0];const description=platform+' service fulfilled by FACELESS SMM through original content production, authorised account management, genuine creator outreach or official platform tools as applicable. Creator participation and audience results are not guaranteed; advertising spend is excluded unless separately agreed. No fake followers, likes, comments, shares or automated engagement. Customer must own or be authorised to manage the account.';await pool.query('INSERT INTO services(name,platform,category,description,price_per_1000,price_per_unit,unit_label,min_quantity,max_quantity,enabled) SELECT $1::text,$2::text,$3::text,$4::text,0,$5::numeric,$6::text,1,20,TRUE WHERE NOT EXISTS (SELECT 1 FROM services WHERE platform=$2::text AND name=$1::text AND enabled=TRUE)',[name,platform,'Organic Growth & Promotion',description,offer[1],offer[2]]);}}console.log('FACELESS SMM organic growth catalogue seed complete: '+(socialPlatforms.length*socialGrowthOffers.length)+' services checked');}
 async function seedServiceCatalogue(){for(const platform of catalogueGroups){for(const offer of catalogueOffers){const name=platform+' '+offer[0];const description='Legitimate '+platform+' '+offer[0].toLowerCase()+'. Manual fulfilment by FACELESS SMM. Customer must own or be authorised to manage the account and provide required assets/access through approved platform authorisation. No guaranteed reach, followers, likes or views.';await pool.query('INSERT INTO services(name,platform,category,description,price_per_1000,price_per_unit,unit_label,min_quantity,max_quantity,enabled) SELECT $1::text,$2::text,$3::text,$4::text,0,$5::numeric,$6::text,1,20,TRUE WHERE NOT EXISTS (SELECT 1 FROM services WHERE platform=$2::text AND name=$1::text AND enabled=TRUE)',[name,platform,'Content & Account Services',description,offer[1],offer[2]]);}}console.log('FACELESS SMM catalogue seed complete: 600 service entries checked');}
 function auth(req,res,next){if(!req.session.user)return res.status(401).json({error:'Sign in required'});next()}function admin(req,res,next){if(req.session.user?.role!=='admin')return res.status(403).json({error:'Admin access required'});next()}
 function urlOk(v){try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)&&u.hostname.includes('.')}catch{return false}}
