@@ -5,7 +5,7 @@
   "description": "FACELESS SMM platform by FACELESS TECH",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node server.js",
     "check": "node --check src/server.js"
   },
   "engines": {
